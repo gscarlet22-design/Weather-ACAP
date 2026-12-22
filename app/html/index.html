@@ -3,982 +3,1024 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Weather ACAP</title>
+  <title>Weather Monitor — Axis ACAP</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="sky-backdrop"></div>
 
-  <!-- Sprint 10 — MockMode banner (hidden unless mock_mode=yes) -->
-  <div id="mock-banner" class="mock-banner hidden" role="alert">
-    ⚠ MOCK MODE ACTIVE — weather data is simulated. Disable in the Advanced tab.
-  </div>
+<div id="mock-banner" class="mock-banner hidden" role="alert">
+  <span class="mock-tag">MOCK MODE</span>
+  <span>Weather data is simulated — a Tornado Warning is held active. Turn it off on the Advanced tab.</span>
+</div>
 
-  <header class="app-header">
+<div class="shell">
+
+  <!-- ───────────────────────── Sidebar rail ───────────────────────── -->
+  <aside class="rail">
     <div class="brand">
-      <svg class="brand-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="cloudg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#e3f2fd"/>
-            <stop offset="100%" stop-color="#90caf9"/>
-          </linearGradient>
-        </defs>
-        <path fill="url(#cloudg)" d="M50 38c4 0 7-3 7-7 0-4-3-7-7-7a10 10 0 0 0-20-2 8 8 0 0 0-10 8c-4 0-7 3-7 7s3 7 7 7h30z"/>
-        <path fill="#ffd54f" d="M34 34l-8 14h6l-4 10 12-16h-6z"/>
-      </svg>
-      <div class="brand-text">
-        <h1>Weather Monitor</h1>
-        <span class="subtitle">Self-contained weather-alert radio for Axis</span>
-      </div>
+      <div class="brand-name">WEATHER MONITOR</div>
+      <div class="brand-sub">Axis ACAP <span id="app-version"></span></div>
     </div>
-    <div class="status-summary">
-      <div class="temp-display">
-        <span id="current-temp">--</span><span class="degree">&deg;</span><span class="temp-unit">F</span>
+
+    <nav class="rail-nav" role="tablist">
+      <div class="rail-group">MONITOR</div>
+      <button class="tab-btn active" data-tab="dashboard" type="button">
+        <span class="rail-n">&bull;</span><span class="rail-label">Dashboard</span>
+        <span class="pill pill-alert hidden" id="alerts-count">0</span>
+      </button>
+
+      <div class="rail-group">SET UP</div>
+      <button class="tab-btn" data-tab="location" type="button">
+        <span class="rail-n">1</span><span class="rail-label">Location</span>
+      </button>
+      <button class="tab-btn" data-tab="alerts" type="button">
+        <span class="rail-n">2</span><span class="rail-label">Alerts &amp; triggers</span>
+      </button>
+      <button class="tab-btn" data-tab="overlay" type="button">
+        <span class="rail-n">3</span><span class="rail-label">Overlay</span>
+      </button>
+      <button class="tab-btn" data-tab="snapshots" type="button">
+        <span class="rail-n">4</span><span class="rail-label">Snapshots</span>
+      </button>
+      <button class="tab-btn" data-tab="hardware" type="button">
+        <span class="rail-n">5</span><span class="rail-label">Hardware output</span>
+      </button>
+
+      <div class="rail-group">TOOLS</div>
+      <button class="tab-btn" data-tab="diagnostics" type="button">
+        <span class="rail-n">&middot;</span><span class="rail-label">Diagnostics</span>
+      </button>
+      <button class="tab-btn" data-tab="advanced" type="button">
+        <span class="rail-n">&middot;</span><span class="rail-label">Advanced</span>
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="rail-foot-row">
+        <span class="eyebrow">MASTER SWITCH</span>
+        <label class="switch">
+          <input type="checkbox" id="f-system-enabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <div class="desc-line">
-        <div id="current-desc" class="desc">loading&hellip;</div>
-        <div id="status-pill" class="pill pill-neutral">Starting</div>
-      </div>
+      <p class="hint">Off pauses the poll loop and forces every mapped port off. Save on the Advanced tab to apply.</p>
     </div>
-  </header>
+  </aside>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab-btn active" data-tab="dashboard"    type="button">Dashboard</button>
-    <button class="tab-btn"        data-tab="location"     type="button">Location</button>
-    <button class="tab-btn"        data-tab="alerts"       type="button">Alerts &amp; Triggers</button>
-    <button class="tab-btn"        data-tab="overlay"      type="button">Overlay</button>
-    <button class="tab-btn"        data-tab="snapshots"    type="button">Snapshots</button>
-    <button class="tab-btn"        data-tab="hardware"     type="button">Hardware Output</button>
-    <button class="tab-btn"        data-tab="diagnostics"  type="button">Diagnostics</button>
-    <button class="tab-btn"        data-tab="advanced"     type="button">Advanced</button>
-  </nav>
+  <!-- ───────────────────────── Main column ───────────────────────── -->
+  <div class="main">
 
-  <main class="content">
+    <header class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-sub" id="topbar-sub">Live conditions, ports and history</div>
+      <div class="topbar-spacer"></div>
+      <div id="status-pill" class="pill pill-neutral">Starting</div>
+      <div class="topbar-temp">
+        <span id="current-temp">--</span><span class="degree">&deg;</span>
+        <span id="current-desc" class="topbar-desc">loading&hellip;</span>
+      </div>
+      <button class="btn btn-ghost" id="dash-poll-now" type="button"
+              title="Fetch weather now instead of waiting for the next poll">&#8635; Poll now</button>
+    </header>
 
-    <!-- Dashboard -->
-    <section id="tab-dashboard" class="tab-pane active">
-      <div class="grid">
-        <div class="card card-conditions">
-          <div class="card-header"><h2>Current Conditions</h2></div>
-          <div class="card-body">
-            <div class="big-stat">
-              <span class="stat-value" id="dash-temp">--</span>
-              <span class="stat-unit">&deg;F</span>
+    <main class="content">
+
+      <!-- ═════════════════════════ Dashboard ═════════════════════════ -->
+      <section id="tab-dashboard" class="tab-pane active">
+
+        <div class="stat-strip">
+          <div class="stat"><span class="eyebrow">TEMPERATURE</span><span class="stat-v"><span id="dash-temp">--</span>&deg;F</span></div>
+          <div class="stat"><span class="eyebrow">CONDITIONS</span><span class="stat-v stat-v-sm" id="dash-desc">&mdash;</span></div>
+          <div class="stat"><span class="eyebrow">WIND</span><span class="stat-v stat-v-sm"><span id="dash-wind">&mdash;</span> <span id="dash-wind-arrow" class="wind-arrow hidden" aria-hidden="true">&uarr;</span></span></div>
+          <div class="stat"><span class="eyebrow">HUMIDITY</span><span class="stat-v stat-v-sm" id="dash-hum">&mdash;</span></div>
+          <div class="stat"><span class="eyebrow">&#9889; SPC RISK</span><span class="stat-v stat-v-sm" id="dash-lightning">&mdash;</span></div>
+          <div class="stat"><span class="eyebrow">PROVIDER</span><span class="stat-v stat-v-sm" id="dash-provider">&mdash;</span></div>
+          <div class="stat"><span class="eyebrow">COORDINATES</span><span class="stat-v stat-v-sm mono" id="dash-coords">&mdash;</span></div>
+          <div class="stat"><span class="eyebrow">LAST POLL</span><span class="stat-v stat-v-sm mono" id="dash-lastpoll">&mdash;</span></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h2>Active alerts</h2></div>
+            <div class="card-body">
+              <ul id="dash-alerts" class="alerts-list">
+                <li class="empty">No active alerts for this location.</li>
+              </ul>
             </div>
-            <div class="sub-stats">
-              <div><label>Conditions</label><span id="dash-desc">&mdash;</span></div>
-              <div><label>Wind</label><span id="dash-wind">&mdash;</span> <span id="dash-wind-arrow" class="wind-arrow hidden" aria-hidden="true">↑</span></div>
-              <div><label>Humidity</label><span id="dash-hum">&mdash;</span></div>
-              <div><label>Provider</label><span id="dash-provider">&mdash;</span></div>
-              <div><label>Coordinates</label><span id="dash-coords">&mdash;</span></div>
-              <div><label>Last poll</label><span id="dash-lastpoll">&mdash;</span></div>
-              <div><label>⚡ SPC Risk</label><span id="dash-lightning">&mdash;</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Virtual input ports</h2><small id="ports-max-info" class="dim"></small></div>
+            <div class="card-body">
+              <div id="dash-ports" class="ports-grid"></div>
+              <p class="hint">Each armed alert drives one virtual input port. Point your camera's Action Rules — or your VMS — at these ports.</p>
             </div>
           </div>
         </div>
 
-        <div class="card card-alerts">
-          <div class="card-header"><h2>Active Alerts</h2><span class="pill pill-alert hidden" id="alerts-count">0</span></div>
-          <div class="card-body">
-            <ul id="dash-alerts" class="alerts-list">
-              <li class="empty">No active alerts for this location.</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="card card-ports">
-          <div class="card-header">
-            <h2>Virtual Input Ports</h2>
-            <small id="ports-max-info"></small>
-          </div>
-          <div class="card-body">
-            <div id="dash-ports" class="ports-grid"></div>
-            <p class="hint">Each enabled alert drives one virtual input port. Point your camera's Action Rules (or your VMS) at these ports to trigger responses.</p>
-          </div>
-        </div>
-
-        <div class="card card-history">
-          <div class="card-header"><h2>Recent History</h2></div>
-          <div class="card-body">
-            <ol id="dash-history" class="history-list">
-              <li class="empty">No alert activity recorded yet.</li>
-            </ol>
-          </div>
-        </div>
-
-        <div class="card card-trends">
-          <div class="card-header">
-            <h2>Conditions Trend</h2>
-            <small class="dim" id="trend-range"></small>
-          </div>
-          <div class="card-body">
-            <div class="sparkline-group">
-              <div class="spark-row">
-                <span class="spark-label">Temp (°F)</span>
-                <canvas id="spark-temp" class="sparkline" height="48"></canvas>
-                <span class="spark-cur" id="spark-temp-cur">--</span>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h2>Conditions trend</h2><small class="dim" id="trend-range"></small></div>
+            <div class="card-body">
+              <div class="sparkline-group">
+                <div class="spark-row">
+                  <span class="spark-label">Temp (&deg;F)</span>
+                  <canvas id="spark-temp" class="sparkline" height="48"></canvas>
+                  <span class="spark-cur mono" id="spark-temp-cur">--</span>
+                </div>
+                <div class="spark-row">
+                  <span class="spark-label">Wind (mph)</span>
+                  <canvas id="spark-wind" class="sparkline" height="48"></canvas>
+                  <span class="spark-cur mono" id="spark-wind-cur">--</span>
+                </div>
+                <div class="spark-row">
+                  <span class="spark-label">Humidity (%)</span>
+                  <canvas id="spark-hum" class="sparkline" height="48"></canvas>
+                  <span class="spark-cur mono" id="spark-hum-cur">--</span>
+                </div>
               </div>
-              <div class="spark-row">
-                <span class="spark-label">Wind (mph)</span>
-                <canvas id="spark-wind" class="sparkline" height="48"></canvas>
-                <span class="spark-cur" id="spark-wind-cur">--</span>
+              <p class="hint" id="trend-empty" style="display:none;">No history yet — the trend builds up after a few poll cycles.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Recent history</h2></div>
+            <div class="card-body">
+              <ol id="dash-history" class="history-list">
+                <li class="empty">No alert activity recorded yet.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════ Location ═════════════════════════ -->
+      <section id="tab-location" class="tab-pane">
+        <div class="card">
+          <div class="card-header"><h2>Where is the camera?</h2></div>
+          <div class="card-body">
+            <p class="hint">A US ZIP code is geocoded to its centroid via the US Census service — no API key. For rural sites where the centroid is too far off, the coordinate overrides win.</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-zip" class="eyebrow">US ZIP CODE</label>
+                <input id="f-zip" type="text" maxlength="10" placeholder="60601" class="mono input-sm">
               </div>
-              <div class="spark-row">
-                <span class="spark-label">Humidity (%)</span>
-                <canvas id="spark-hum" class="sparkline" height="48"></canvas>
-                <span class="spark-cur" id="spark-hum-cur">--</span>
+              <div class="form-row">
+                <label for="f-lat" class="eyebrow">LATITUDE OVERRIDE</label>
+                <input id="f-lat" type="text" placeholder="41.8781" class="mono input-sm">
               </div>
-            </div>
-            <p class="hint" id="trend-empty" style="display:none;">No history yet — trend data builds up after a few poll cycles.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Location -->
-    <section id="tab-location" class="tab-pane">
-      <div class="card">
-        <div class="card-header"><h2>Where are you?</h2></div>
-        <div class="card-body">
-          <div class="form-row">
-            <label for="f-zip">US ZIP Code</label>
-            <input id="f-zip" type="text" maxlength="10" placeholder="e.g. 60601">
-            <small>We geocode to the ZIP's centroid via the US Census service (no API key required).</small>
-          </div>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-lat">Latitude override <small class="opt">(optional)</small></label>
-              <input id="f-lat" type="text" placeholder="e.g. 41.8781">
-            </div>
-            <div class="form-row">
-              <label for="f-lon">Longitude override <small class="opt">(optional)</small></label>
-              <input id="f-lon" type="text" placeholder="e.g. -87.6298">
-            </div>
-          </div>
-          <small class="hint">If the ZIP centroid isn't close enough (rural areas, mountain towns), enter exact coordinates. These take precedence over ZIP.</small>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><h2>Weather Source</h2></div>
-        <div class="card-body">
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-provider">Provider</label>
-              <select id="f-provider">
-                <option value="auto">Auto &mdash; NWS first, fall back to Open-Meteo</option>
-                <option value="nws">NWS only (US, alerts included)</option>
-                <option value="openmeteo">Open-Meteo only (worldwide, no alerts)</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label for="f-interval">Poll interval (seconds)</label>
-              <input id="f-interval" type="number" min="60" max="3600" step="30">
-              <small>Minimum 60s. NWS recommends &ge; 300s.</small>
-            </div>
-          </div>
-          <div class="form-row">
-            <label for="f-ua">NWS User-Agent</label>
-            <input id="f-ua" type="text" placeholder="WeatherACAP/2.0 (you@example.com)">
-            <small>NWS requires a contact-identifying User-Agent. Please include an email address.</small>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-actions">
-        <button class="btn btn-primary" data-save="location" type="button">Save location settings</button>
-      </div>
-    </section>
-
-    <!-- Alerts & Triggers -->
-    <section id="tab-alerts" class="tab-pane">
-      <div class="card">
-        <div class="card-header">
-          <h2>Alert &rarr; Port Mapping</h2>
-          <span id="alerts-port-banner" class="pill pill-info"></span>
-        </div>
-        <div class="card-body">
-          <p class="hint">
-            Each row maps an NWS alert type to a VAPIX virtual input port. When that alert is active
-            for your location, the port is activated; when the alert clears, the port resets. Point
-            your camera's Action Rules or your VMS (e.g. Axis Camera Station Pro) at these ports to
-            trigger recordings, speakers, relays, or notifications.
-          </p>
-          <div class="alerts-table-wrap">
-            <table class="alerts-table">
-              <thead>
-                <tr>
-                  <th style="width:60px;">On</th>
-                  <th>Alert Type</th>
-                  <th style="width:100px;">Port #</th>
-                  <th style="width:180px;">Test</th>
-                  <th style="width:50px;"></th>
-                </tr>
-              </thead>
-              <tbody id="alerts-tbody"></tbody>
-            </table>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-ghost" id="alerts-add" type="button">+ Add alert type</button>
-            <button class="btn btn-ghost" id="alerts-auto-port" type="button">Auto-assign ports</button>
-            <button class="btn btn-primary" data-save="alerts" type="button">Save alert mapping</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sprint 5 — Threshold condition alerts -->
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-header">
-          <h2>Threshold &rarr; Port Mapping</h2>
-          <span class="pill pill-info">Sprint 5</span>
-        </div>
-        <div class="card-body">
-          <p class="hint">
-            Fire a VAPIX virtual input port when a numeric weather condition crosses a threshold.
-            Useful for heat warnings, high-wind detection, or any condition the NWS alert system
-            doesn&rsquo;t cover. Ports are activated while the condition is exceeded and cleared
-            once it drops back below the threshold.
-          </p>
-          <div class="alerts-table-wrap">
-            <table class="alerts-table" id="threshold-table">
-              <thead>
-                <tr>
-                  <th style="width:60px;">On</th>
-                  <th style="width:160px;">Condition</th>
-                  <th style="width:80px;">Op</th>
-                  <th style="width:90px;">Value</th>
-                  <th style="width:100px;">Port #</th>
-                  <th style="width:180px;">Test</th>
-                  <th style="width:50px;"></th>
-                </tr>
-              </thead>
-              <tbody id="threshold-tbody"></tbody>
-            </table>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-ghost" id="threshold-add" type="button">+ Add threshold rule</button>
-            <button class="btn btn-primary" data-save="alerts" type="button">Save threshold rules</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sprint 7 — Notification Cool-down -->
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-header">
-          <h2>Notification Cool-down</h2>
-          <span class="pill pill-info">Sprint 7</span>
-        </div>
-        <div class="card-body">
-          <p class="hint">
-            Prevent notification floods by limiting how often email, MQTT, webhook, and snapshot
-            notifications are sent for the same event. VAPIX virtual input port state is
-            <strong>always</strong> updated in real time regardless of this setting.
-          </p>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-alert-cooldown">NWS alert cool-down (minutes)</label>
-              <input id="f-alert-cooldown" type="number" min="0" max="1440" step="1" style="max-width:120px;">
-              <small>Minimum time between repeat notifications for the same NWS alert type. Set to 0 to disable.</small>
-            </div>
-            <div class="form-row">
-              <label for="f-threshold-cooldown">Threshold rule cool-down (minutes)</label>
-              <input id="f-threshold-cooldown" type="number" min="0" max="1440" step="1" style="max-width:120px;">
-              <small>Minimum time between repeat notifications for the same threshold condition. Set to 0 to disable.</small>
-            </div>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-primary" data-save="alerts" type="button">Save cool-down settings</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sprint 12 — Lightning / SPC convective outlook alerts -->
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-header">
-          <h2>⚡ Lightning &amp; Thunderstorm Risk</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-lightning-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>
-            Checks the <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">NOAA Storm Prediction Center</a>
-            Day-1 Convective Outlook and activates a virtual input port when your location falls within a thunderstorm or tornado risk area.
-            No API key required — uses SPC's free public GeoJSON feed.
-          </small>
-          <div class="form-grid-2" style="margin-top:1rem;">
-            <div class="form-row">
-              <label for="f-lightning-port">Virtual input port</label>
-              <input id="f-lightning-port" type="number" min="1" max="32" value="35" style="max-width:100px;">
-              <small>Port to activate when thunderstorm/tornado risk is detected.</small>
-            </div>
-            <div class="form-row">
-              <label for="f-lightning-min-risk">Minimum risk level</label>
-              <select id="f-lightning-min-risk">
-                <option value="1">1 — Any Thunderstorm (TSTM)</option>
-                <option value="2">2 — Marginal risk (MRGL+)</option>
-                <option value="3">3 — Slight risk (SLGT+)</option>
-                <option value="4">4 — Enhanced risk (ENH+)</option>
-                <option value="5">5 — Moderate risk (MDT+)</option>
-                <option value="6">6 — High risk only (HIGH)</option>
-              </select>
-              <small>Only activate the port at or above this SPC risk category.</small>
-            </div>
-            <div class="form-row">
-              <label for="f-lightning-poll-mult">Check every N poll cycles</label>
-              <input id="f-lightning-poll-mult" type="number" min="1" max="720" value="6" style="max-width:100px;">
-              <small>SPC updates ~hourly. At 5-minute polling, 6 cycles = every 30 min.</small>
-            </div>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-primary" data-save="alerts" type="button">Save lightning settings</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Overlay -->
-    <section id="tab-overlay" class="tab-pane">
-      <div class="card">
-        <div class="card-header">
-          <h2>On-Video Overlay</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-overlay-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <p class="hint" id="overlay-video-hint">If your device has a camera, the template below is pushed to the video as a text overlay via the VAPIX overlay API.</p>
-
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-overlay-position">Position</label>
-              <select id="f-overlay-position">
-                <option value="topLeft">Top left</option>
-                <option value="topRight">Top right</option>
-                <option value="bottomLeft">Bottom left</option>
-                <option value="bottomRight">Bottom right</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label for="f-overlay-max">Max alerts to show</label>
-              <input id="f-overlay-max" type="number" min="1" max="10" step="1">
-            </div>
-          </div>
-
-          <div class="form-row">
-            <label for="f-overlay-template">Conditions template</label>
-            <input id="f-overlay-template" type="text">
-            <small>Available: <code>{temp}</code> <code>{cond}</code> <code>{wind}</code> <code>{dir}</code> <code>{hum}</code> <code>{provider}</code> <code>{lat}</code> <code>{lon}</code> <code>{time}</code></small>
-          </div>
-          <div class="form-row">
-            <label for="f-overlay-alert-template">Alert prefix (prepended when alerts active)</label>
-            <input id="f-overlay-alert-template" type="text">
-            <small>Use <code>{alert_type}</code> for the joined list of active alert names.</small>
-          </div>
-
-          <div class="overlay-preview">
-            <div class="overlay-preview-label">Live preview</div>
-            <div class="overlay-preview-frame">
-              <div class="overlay-preview-video">
-                <div id="overlay-preview-text" class="overlay-text overlay-pos-topLeft">loading&hellip;</div>
+              <div class="form-row">
+                <label for="f-lon" class="eyebrow">LONGITUDE OVERRIDE</label>
+                <input id="f-lon" type="text" placeholder="-87.6298" class="mono input-sm">
               </div>
             </div>
-            <button class="btn btn-ghost btn-small" id="overlay-refresh-preview" type="button">Refresh preview</button>
-          </div>
-
-          <div class="form-actions">
-            <button class="btn btn-primary" data-save="overlay" type="button">Save overlay settings</button>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Snapshots -->
-    <section id="tab-snapshots" class="tab-pane">
-      <div class="card">
-        <div class="card-header">
-          <h2>Snapshot on Alert</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-snapshot-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <p class="hint">Capture a JPEG image from the camera via VAPIX whenever an alert fires. Saved to SD card when present, otherwise to <code>/tmp</code>.</p>
-          <div class="form-grid-2">
+        <div class="card">
+          <div class="card-header"><h2>Weather source</h2></div>
+          <div class="card-body">
             <div class="form-row">
-              <label for="f-snapshot-resolution">Resolution</label>
-              <select id="f-snapshot-resolution">
-                <option value="1920x1080">1920&times;1080 (1080p)</option>
-                <option value="1280x720">1280&times;720 (720p)</option>
-                <option value="640x480">640&times;480 (VGA)</option>
-                <option value="320x240">320&times;240 (QVGA)</option>
+              <label for="f-provider" class="eyebrow">PROVIDER</label>
+              <select id="f-provider"
+                      data-cards
+                      data-card-descs="NWS first, Open-Meteo as fallback. Recommended in the US.|US only. Official alert products included.|Worldwide conditions, no alert products.">
+                <option value="auto">Auto</option>
+                <option value="nws">NWS only</option>
+                <option value="openmeteo">Open-Meteo only</option>
               </select>
             </div>
+
             <div class="form-row">
-              <label for="f-snapshot-save-dir">Save directory <small class="opt">(optional)</small></label>
-              <input id="f-snapshot-save-dir" type="text" placeholder="auto-detect SD card">
-              <small>Leave blank to auto-select. SD card preferred; falls back to <code>/tmp/weather_acap_snaps</code>.</small>
+              <label for="f-interval" class="eyebrow">POLL INTERVAL</label>
+              <input id="f-interval" type="number" min="60" max="3600" step="30"
+                     data-presets="60,300,600,1800" data-preset-labels="60 s,5 min,10 min,30 min"
+                     data-unit="seconds" class="mono input-xs">
+              <small>Minimum 60 s. NWS recommends 300 s or slower.</small>
+            </div>
+
+            <div class="form-row">
+              <label for="f-ua" class="eyebrow">NWS USER-AGENT</label>
+              <input id="f-ua" type="text" placeholder="WeatherACAP (you@example.com)" class="mono">
+              <small>NWS requires a contact-identifying User-Agent. Please include an email address.</small>
             </div>
           </div>
-          <div class="form-row">
-            <label>Capture when&hellip;</label>
-            <div class="checkbox-group">
-              <label class="checkbox">
-                <input id="f-snapshot-on-activate" type="checkbox">
-                <span>Alert activates</span>
-              </label>
-              <label class="checkbox" style="margin-top:0.4rem;">
-                <input id="f-snapshot-on-clear" type="checkbox">
-                <span>Alert clears</span>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="location" type="button">Save location settings</button>
+          <span class="hint">Takes effect within a second, including the poll interval.</span>
+        </div>
+      </section>
+
+      <!-- ═════════════════════ Alerts &amp; Triggers ═════════════════════ -->
+      <section id="tab-alerts" class="tab-pane">
+
+        <div class="card">
+          <div class="card-header"><h2>Alert &rarr; port mapping</h2></div>
+          <div class="card-body">
+            <p class="hint">Each row maps an NWS alert type to a VAPIX virtual input port: the port activates while that alert is live for your location and resets when it clears. Alert names are matched exactly (case-insensitive) against the NWS <code>event</code> field.</p>
+
+            <div class="quickadd">
+              <span class="eyebrow">ADD AN ALERT TYPE</span>
+              <div id="alerts-quickadd" class="chip-row"></div>
+            </div>
+
+            <div class="alerts-table-wrap">
+              <table class="alerts-table">
+                <thead>
+                  <tr>
+                    <th style="width:54px;">On</th>
+                    <th>Alert type</th>
+                    <th style="width:132px;">Port</th>
+                    <th style="width:196px;">Test</th>
+                    <th style="width:44px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-tbody"></tbody>
+              </table>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-ghost" id="alerts-add" type="button">+ Blank row</button>
+              <button class="btn btn-ghost" id="alerts-auto-port" type="button">Auto-assign ports</button>
+              <button class="btn btn-primary" data-save="alerts" type="button">Save alert mapping</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2>Threshold &rarr; port mapping</h2></div>
+          <div class="card-body">
+            <p class="hint">Fire a port when a numeric condition crosses a value — heat, freeze, high wind, humidity. There is no hysteresis, so pick values with margin: a reading hovering on the threshold toggles the port every poll.</p>
+
+            <div class="quickadd">
+              <span class="eyebrow">ADD A COMMON RULE</span>
+              <div id="threshold-quickadd" class="chip-row"></div>
+            </div>
+
+            <div class="alerts-table-wrap">
+              <table class="alerts-table" id="threshold-table">
+                <thead>
+                  <tr>
+                    <th style="width:54px;">On</th>
+                    <th style="width:180px;">Condition</th>
+                    <th style="width:112px;">Op</th>
+                    <th style="width:110px;">Value</th>
+                    <th style="width:132px;">Port</th>
+                    <th style="width:196px;">Test</th>
+                    <th style="width:44px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="threshold-tbody"></tbody>
+              </table>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-ghost" id="threshold-add" type="button">+ Blank rule</button>
+              <button class="btn btn-primary" data-save="alerts" type="button">Save threshold rules</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>&#9889; Lightning &amp; thunderstorm risk</h2>
+              <label class="switch">
+                <input type="checkbox" id="f-lightning-enabled">
+                <span class="slider"></span>
               </label>
             </div>
-          </div>
-          <div class="form-row" style="margin-top:0.8rem;">
-            <label for="f-snapshot-max-count">Max snapshots to keep</label>
-            <input id="f-snapshot-max-count" type="number" min="0" max="9999" step="1" style="max-width:120px;">
-            <small>Oldest .jpg files are deleted automatically after each new capture. Set to 0 for unlimited.</small>
-          </div>
-        </div>
-      </div>
+            <div class="card-body">
+              <p class="hint">Checks the NOAA <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">Storm Prediction Center</a> Day-1 Convective Outlook and activates a port when your coordinates fall inside a risk polygon. Free public GeoJSON, no API key.</p>
 
-      <div class="form-actions">
-        <button class="btn btn-primary" data-save="snapshots" type="button">Save snapshot settings</button>
-      </div>
-
-      <!-- Sprint 8 — Multi-camera snapshot -->
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-header">
-          <h2>Additional Cameras</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-multicam-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <p class="hint">
-            Capture a snapshot from other Axis cameras on your network whenever an alert fires.
-            Images are saved alongside local snapshots and share the same max-count limit.
-            Uses VAPIX Digest auth — each camera needs its own credentials.
-          </p>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-multicam-resolution">Resolution</label>
-              <select id="f-multicam-resolution">
-                <option value="1920x1080">1920&times;1080 (1080p)</option>
-                <option value="1280x720">1280&times;720 (720p)</option>
-                <option value="640x480">640&times;480 (VGA)</option>
-                <option value="320x240">320&times;240 (QVGA)</option>
-              </select>
-            </div>
-          </div>
-          <div class="alerts-table-wrap" style="margin-top:0.8rem;">
-            <table class="alerts-table" id="multicam-table">
-              <thead>
-                <tr>
-                  <th>Host / IP</th>
-                  <th>Username</th>
-                  <th>Password</th>
-                  <th>Label</th>
-                  <th style="width:140px;">Test</th>
-                  <th style="width:40px;"></th>
-                </tr>
-              </thead>
-              <tbody id="multicam-tbody"></tbody>
-            </table>
-          </div>
-          <div class="row-actions">
-            <button class="btn btn-ghost" id="multicam-add" type="button">+ Add camera</button>
-            <button class="btn btn-primary" data-save="snapshots" type="button">Save camera list</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-header">
-          <h2>Saved Snapshots</h2>
-          <small id="snap-save-dir-info" class="dim"></small>
-        </div>
-        <div class="card-body">
-          <div class="diag-row" style="margin-bottom:0.8rem;">
-            <button class="btn btn-primary btn-small" id="snap-capture-btn" type="button">&#128247; Capture now</button>
-            <div id="snap-capture-result" class="diag-result">&mdash;</div>
-          </div>
-          <div id="snap-gallery">
-            <p class="empty">No snapshots yet. Enable capture above and wait for an alert, or click &ldquo;Capture now.&rdquo;</p>
-          </div>
-          <div class="form-actions" style="margin-top:0.6rem;">
-            <button class="btn btn-ghost btn-small" id="snap-refresh-btn" type="button">Refresh list</button>
-            <button class="btn btn-ghost btn-small" id="snap-test-btn" type="button">Test &amp; diagnose</button>
-            <div id="snap-test-result" class="diag-result" style="font-size:0.8rem;">&mdash;</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Hardware Output (Sprint 14) -->
-    <section id="tab-hardware" class="tab-pane">
-
-      <!-- Card 1: Speaker Display (C1710 / C1720) -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Speaker Display <span class="chip">C1710 / C1720</span></h2>
-          <label class="switch">
-            <input type="checkbox" id="f-display-alert-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Scrolls the alert headline across the C1710 / C1720 front-panel LED display when an alert activates. Fails silently on cameras without a display.</small>
-          <div class="form-grid-2" style="margin-top:0.8rem;">
-            <div class="form-row">
-              <label for="f-display-alert-duration">Display duration (seconds)</label>
-              <input id="f-display-alert-duration" type="number" min="5" max="300" placeholder="30">
-            </div>
-            <div class="form-row">
-              <label for="f-display-alert-text-color">Text color</label>
-              <div class="color-input-row">
-                <input id="f-display-alert-text-color" type="color" value="#FFFFFF">
-                <input id="f-display-alert-text-color-hex" type="text" maxlength="7" placeholder="#FFFFFF" class="color-hex">
+              <div class="form-row">
+                <label for="f-lightning-min-risk" class="eyebrow">MINIMUM RISK CATEGORY</label>
+                <select id="f-lightning-min-risk" data-pills data-pill-labels="TSTM,MRGL,SLGT,ENH,MDT,HIGH">
+                  <option value="1">1 — Any thunderstorm (TSTM)</option>
+                  <option value="2">2 — Marginal risk (MRGL+)</option>
+                  <option value="3">3 — Slight risk (SLGT+)</option>
+                  <option value="4">4 — Enhanced risk (ENH+)</option>
+                  <option value="5">5 — Moderate risk (MDT+)</option>
+                  <option value="6">6 — High risk only (HIGH)</option>
+                </select>
               </div>
-            </div>
-            <div class="form-row">
-              <label for="f-display-alert-bg-warning">Warning background <span class="tier-badge tier-warning">Warning</span></label>
-              <div class="color-input-row">
-                <input id="f-display-alert-bg-warning" type="color" value="#CC0000">
-                <input id="f-display-alert-bg-warning-hex" type="text" maxlength="7" placeholder="#CC0000" class="color-hex">
-              </div>
-            </div>
-            <div class="form-row">
-              <label for="f-display-alert-bg-watch">Watch background <span class="tier-badge tier-watch">Watch</span></label>
-              <div class="color-input-row">
-                <input id="f-display-alert-bg-watch" type="color" value="#FF8800">
-                <input id="f-display-alert-bg-watch-hex" type="text" maxlength="7" placeholder="#FF8800" class="color-hex">
+
+              <div class="field-row">
+                <div class="form-row">
+                  <label for="f-lightning-poll-mult" class="eyebrow">CHECK EVERY</label>
+                  <input id="f-lightning-poll-mult" type="number" min="1" max="720" value="6"
+                         data-presets="1,6,12,36" data-preset-labels="1 poll,6 polls,12 polls,36 polls"
+                         data-unit="poll cycles" class="mono input-xs">
+                  <small>SPC updates roughly hourly. At 5-minute polling, 6 cycles is every 30 min.</small>
+                </div>
+                <div class="form-row">
+                  <label for="f-lightning-port" class="eyebrow">VIRTUAL INPUT PORT</label>
+                  <input id="f-lightning-port" type="number" min="1" max="64" value="35" data-stepper class="mono input-xs">
+                </div>
               </div>
             </div>
           </div>
-          <div class="form-actions">
-            <button class="btn btn-primary" data-save="hardware" type="button">Save display settings</button>
-            <button class="btn btn-ghost" id="hw-test-display" type="button">&#128308; Test display</button>
-            <div id="hw-result-display" class="diag-result">&mdash;</div>
-          </div>
-        </div>
-      </div>
 
-      <!-- Card 2: Strobe / Siren-and-Light (C1710 / C1720) -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Strobe Light <span class="chip">C1710 / C1720</span></h2>
-          <label class="switch">
-            <input type="checkbox" id="f-strobe-alert-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Activates the built-in siren and light on C1710 / C1720 devices via <code>siren_and_light.cgi</code>.
-            <strong>Warning</strong>-tier alerts use a fast red pulse; <strong>Watch</strong>-tier alerts use a slow amber pulse.</small>
-          <div class="form-row" style="margin-top:0.8rem;max-width:260px;">
-            <label for="f-strobe-alert-duration">Strobe duration (seconds)</label>
-            <input id="f-strobe-alert-duration" type="number" min="5" max="300" placeholder="30">
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-primary" data-save="hardware" type="button">Save strobe settings</button>
-            <button class="btn btn-ghost" id="hw-test-strobe-warn" type="button">&#128308; Test Warning strobe (red)</button>
-            <button class="btn btn-ghost" id="hw-test-strobe-watch" type="button">&#128992; Test Watch strobe (amber)</button>
-            <div id="hw-result-strobe" class="diag-result">&mdash;</div>
+          <div class="card">
+            <div class="card-header"><h2>Notification cool-down</h2></div>
+            <div class="card-body">
+              <p class="hint">Minimum gap between repeat email, MQTT, webhook and snapshot notifications for the same event. Virtual input port state is <strong>always</strong> updated in real time regardless of this setting.</p>
+              <div class="form-row">
+                <label for="f-alert-cooldown" class="eyebrow">NWS ALERTS</label>
+                <input id="f-alert-cooldown" type="number" min="0" max="1440" step="1"
+                       data-presets="0,5,10,30,60" data-preset-labels="off,5 m,10 m,30 m,60 m"
+                       data-unit="minutes" class="mono input-xs">
+              </div>
+              <div class="form-row">
+                <label for="f-threshold-cooldown" class="eyebrow">THRESHOLD RULES</label>
+                <input id="f-threshold-cooldown" type="number" min="0" max="1440" step="1"
+                       data-presets="0,5,10,30,60" data-preset-labels="off,5 m,10 m,30 m,60 m"
+                       data-unit="minutes" class="mono input-xs">
+              </div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Card 3: D4200 Network Horn -->
-      <div class="card">
-        <div class="card-header">
-          <h2>D4200 Network Horn <span class="chip">Remote device</span></h2>
-          <label class="switch">
-            <input type="checkbox" id="f-d4200-enabled">
-            <span class="slider"></span>
-          </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="alerts" type="button">Save alerts &amp; triggers</button>
+          <span class="hint">One save covers the mappings, cool-downs and lightning settings.</span>
         </div>
-        <div class="card-body">
-          <small>Activates a named strobe profile on a remote Axis D4200 Network Horn via its <code>siren_and_light.cgi startProfile</code> API.
-            Profiles must be pre-configured on the D4200 device web UI.</small>
-          <div class="form-grid-2" style="margin-top:0.8rem;">
-            <div class="form-row">
-              <label for="f-d4200-host">Host / IP <small class="dim">(no http://)</small></label>
-              <input id="f-d4200-host" type="text" placeholder="192.168.1.50">
-            </div>
-            <div class="form-row">
-              <label for="f-d4200-user">Username</label>
-              <input id="f-d4200-user" type="text" autocomplete="off" placeholder="root">
-            </div>
-            <div class="form-row">
-              <label for="f-d4200-pass">Password</label>
-              <input id="f-d4200-pass" type="password" autocomplete="new-password" placeholder="(unchanged)">
-            </div>
-            <div class="form-row"><!-- spacer --></div>
-            <div class="form-row">
-              <label for="f-d4200-warning-profile">Warning profile name <span class="tier-badge tier-warning">Warning</span></label>
-              <input id="f-d4200-warning-profile" type="text" placeholder="emergency">
-            </div>
-            <div class="form-row">
-              <label for="f-d4200-watch-profile">Watch profile name <span class="tier-badge tier-watch">Watch</span></label>
-              <input id="f-d4200-watch-profile" type="text" placeholder="caution">
-            </div>
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-primary" data-save="hardware" type="button">Save D4200 settings</button>
-            <button class="btn btn-ghost" id="hw-test-d4200" type="button">&#9889; Test D4200 (Warning profile)</button>
-            <div id="hw-result-d4200" class="diag-result">&mdash;</div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <!-- Card 4: Audio Clips -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Audio Clips <span class="chip">C1710 / C1720</span></h2>
-          <label class="switch">
-            <input type="checkbox" id="f-audio-alert-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Plays a pre-loaded audio clip from the device's media clip library via <code>mediaclip.cgi</code> when an alert activates.
-            Upload clips via the device web UI under <strong>Audio &rarr; Media clips</strong>, then select them below.</small>
-          <div class="clip-list-header">
-            <span id="hw-clips-status" class="dim small">Loading clips&hellip;</span>
-            <button class="btn btn-ghost btn-small" id="hw-refresh-clips" type="button">&#8635; Refresh</button>
-          </div>
-          <div class="form-grid-2" style="margin-top:0.6rem;">
-            <div class="form-row">
-              <label for="f-audio-clip-warning">Warning clip <span class="tier-badge tier-warning">Warning</span></label>
-              <select id="f-audio-clip-warning">
-                <option value="-1">&mdash; disabled &mdash;</option>
-              </select>
-            </div>
-            <div class="form-row">
-              <label for="f-audio-clip-watch">Watch clip <span class="tier-badge tier-watch">Watch</span></label>
-              <select id="f-audio-clip-watch">
-                <option value="-1">&mdash; disabled &mdash;</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-primary" data-save="hardware" type="button">Save audio settings</button>
-            <button class="btn btn-ghost" id="hw-test-audio-warn" type="button">&#9654; Test Warning clip</button>
-            <button class="btn btn-ghost" id="hw-test-audio-watch" type="button">&#9654; Test Watch clip</button>
-            <div id="hw-result-audio" class="diag-result">&mdash;</div>
-          </div>
-        </div>
-      </div>
-
-    </section>
-
-    <!-- Diagnostics -->
-    <section id="tab-diagnostics" class="tab-pane">
-      <div class="grid-2">
+      <!-- ═════════════════════════ Overlay ═════════════════════════ -->
+      <section id="tab-overlay" class="tab-pane">
         <div class="card">
-          <div class="card-header"><h2>Self-tests</h2></div>
-          <div class="card-body">
-            <p class="hint">Run these when something isn't behaving as expected.</p>
-            <div class="diag-row">
-              <button class="btn btn-ghost" id="diag-test-vapix" type="button">Test VAPIX (localhost)</button>
-              <div id="diag-result-vapix" class="diag-result">&mdash;</div>
-            </div>
-            <div class="diag-row">
-              <button class="btn btn-ghost" id="diag-test-weather" type="button">Test weather fetch</button>
-              <div id="diag-result-weather" class="diag-result">&mdash;</div>
-            </div>
-            <div class="diag-row">
-              <button class="btn btn-ghost" id="diag-test-webhook" type="button">Test webhook POST</button>
-              <div id="diag-result-webhook" class="diag-result">&mdash;</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><h2>Manual port control</h2></div>
-          <div class="card-body">
-            <p class="hint">Useful for verifying your camera/VMS Action Rules without waiting for real weather.</p>
-            <div class="manual-port-row">
-              <input id="diag-port-num" type="number" min="1" max="64" placeholder="Port #">
-              <button class="btn btn-ghost" id="diag-fire-port" type="button">Activate</button>
-              <button class="btn btn-ghost" id="diag-clear-port" type="button">Clear</button>
-            </div>
-            <div class="diag-actions">
-              <button class="btn btn-warning" id="diag-firedrill" type="button">
-                <span class="bolt">&#9889;</span> Fire Drill &mdash; activate all enabled ports
-              </button>
-              <button class="btn btn-ghost" id="diag-clear-all" type="button">Clear all ports</button>
-            </div>
-            <div id="diag-manual-result" class="diag-result">&mdash;</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><h2>Device info</h2></div>
-          <div class="card-body">
-            <pre id="diag-device-info" class="mono small scroll">Loading&hellip;</pre>
-            <button class="btn btn-ghost btn-small" id="diag-refresh-device" type="button">Refresh</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header"><h2>Alert history</h2></div>
-          <div class="card-body">
-            <ol id="diag-history" class="history-list scroll"></ol>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Advanced -->
-    <section id="tab-advanced" class="tab-pane">
-      <div class="card">
-        <div class="card-header">
-          <h2>System</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-system-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Master switch. Turn off to pause the poll loop without uninstalling.</small>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><h2>VAPIX credentials</h2></div>
-        <div class="card-body">
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-vapix-user">Username</label>
-              <input id="f-vapix-user" type="text" autocomplete="username">
-            </div>
-            <div class="form-row">
-              <label for="f-vapix-pass">Password</label>
-              <input id="f-vapix-pass" type="password" autocomplete="new-password" placeholder="(unchanged)">
-            </div>
-          </div>
-          <small>Used for localhost VAPIX Digest auth (virtual ports + overlay). Required when your device is configured with authentication.</small>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Webhook on alerts</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-webhook-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>POST a payload to any URL when an alert activates or clears. Supports custom templates for Slack, Discord, Teams, and Home Assistant.</small>
-          <div class="form-row">
-            <label for="f-webhook-url">URL</label>
-            <input id="f-webhook-url" type="url" placeholder="https://hooks.example.com/weather">
-          </div>
-          <div class="form-row">
-            <label class="checkbox">
-              <input id="f-webhook-alerts-only" type="checkbox">
-              <span>Only POST for alert transitions (skip routine polls)</span>
+          <div class="card-header">
+            <h2>On-video overlay</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-overlay-enabled">
+              <span class="slider"></span>
             </label>
           </div>
-          <div class="form-row">
-            <label for="f-webhook-template">Payload template</label>
-            <div class="webhook-preset-bar">
-              <span class="preset-label">Presets:</span>
-              <button class="btn btn-ghost btn-small" id="wh-preset-slack"    type="button">Slack</button>
-              <button class="btn btn-ghost btn-small" id="wh-preset-discord"  type="button">Discord</button>
-              <button class="btn btn-ghost btn-small" id="wh-preset-teams"    type="button">Teams</button>
-              <button class="btn btn-ghost btn-small" id="wh-preset-ha"       type="button">Home Assistant</button>
-              <button class="btn btn-ghost btn-small" id="wh-preset-clear"    type="button">Clear (use default)</button>
-            </div>
-            <textarea id="f-webhook-template" rows="5" spellcheck="false"
-              placeholder="Leave blank to use the built-in JSON payload.&#10;Tokens: {timestamp} {event_type} {alert_type} {headline} {temp_f} {wind_mph} {humidity_pct} {description} {active_count}"></textarea>
-            <small>When blank, the default JSON body is sent. Set a template to customise for your service.</small>
-          </div>
-        </div>
-      </div>
+          <div class="card-body">
+            <p class="hint" id="overlay-video-hint">If your device has a camera, the template below is pushed to the video as a text overlay via the VAPIX overlay API.</p>
+            <p class="hint warn-text" id="overlay-limit-warn" style="display:none;"></p>
 
-      <div class="card">
-        <div class="card-header">
-          <h2>MQTT publishing</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-mqtt-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Publish JSON weather and alert payloads to an MQTT broker. Requires libcurl built with MQTT support (available on AXIS OS 12+).</small>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-mqtt-broker">Broker URL</label>
-              <input id="f-mqtt-broker" type="text" placeholder="mqtt://192.168.1.100:1883">
-              <small>Scheme + host + port only &mdash; no trailing slash.</small>
-            </div>
-            <div class="form-row">
-              <label for="f-mqtt-topic">Topic</label>
-              <input id="f-mqtt-topic" type="text" placeholder="weather/camera/alerts">
-            </div>
-          </div>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-mqtt-user">Username <small class="opt">(optional)</small></label>
-              <input id="f-mqtt-user" type="text" autocomplete="username">
-            </div>
-            <div class="form-row">
-              <label for="f-mqtt-pass">Password <small class="opt">(optional)</small></label>
-              <input id="f-mqtt-pass" type="password" autocomplete="new-password" placeholder="(unchanged)">
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="checkbox-group">
-              <label class="checkbox">
-                <input id="f-mqtt-on-alert-only" type="checkbox">
-                <span>Publish only on alert transitions (skip routine polls)</span>
-              </label>
-              <label class="checkbox" style="margin-top:0.4rem;">
-                <input id="f-mqtt-retain" type="checkbox">
-                <span>Set MQTT retain flag on published messages</span>
-              </label>
-            </div>
-          </div>
-          <div class="diag-row" style="margin-top:0.8rem;">
-            <button class="btn btn-ghost" id="adv-test-mqtt" type="button">Send test publish</button>
-            <div id="adv-result-mqtt" class="diag-result">&mdash;</div>
-          </div>
-        </div>
-      </div>
+            <div class="overlay-split">
+              <div class="overlay-preview">
+                <div class="overlay-preview-frame">
+                  <div class="overlay-preview-video">
+                    <span class="stream-tag">LIVE VIDEO STREAM</span>
+                    <div id="overlay-preview-text" class="overlay-text overlay-pos-topLeft">loading&hellip;</div>
+                  </div>
+                </div>
+                <div class="overlay-preview-foot">
+                  <span class="hint">Rendered by the daemon from the current template and the last poll.</span>
+                  <button class="btn btn-ghost btn-small" id="overlay-refresh-preview" type="button">&#8635; Refresh</button>
+                </div>
+              </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2>Email notifications</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-email-enabled">
-            <span class="slider"></span>
-          </label>
+              <div class="overlay-side">
+                <div class="form-row">
+                  <label for="f-overlay-position" class="eyebrow">POSITION</label>
+                  <select id="f-overlay-position" data-corners>
+                    <option value="topLeft">Top left</option>
+                    <option value="topRight">Top right</option>
+                    <option value="bottomLeft">Bottom left</option>
+                    <option value="bottomRight">Bottom right</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="f-overlay-max" class="eyebrow">MAX ALERTS SHOWN</label>
+                  <input id="f-overlay-max" type="number" min="1" max="10" step="1"
+                         data-presets="1,2,3,5" data-preset-labels="1,2,3,5" class="mono input-xs">
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="card-body">
-          <small>Send an email when an alert activates (and optionally clears). Uses your SMTP relay; TLS/STARTTLS is attempted automatically.</small>
-          <div class="form-grid-2">
+
+        <div class="card">
+          <div class="card-header"><h2>What the overlay shows</h2></div>
+          <div class="card-body">
+            <p class="hint">Click a field to add it. Reorder or remove the chosen fields in the line below — the template updates as you click, and the preview re-renders from the camera.</p>
+
             <div class="form-row">
-              <label for="f-email-smtp">SMTP URL</label>
-              <input id="f-email-smtp" type="text" placeholder="smtp://mailhost:587">
-              <small>Use <code>smtp://</code> for plain/STARTTLS or <code>smtps://</code> for implicit TLS.</small>
+              <span class="eyebrow">START FROM A PRESET</span>
+              <div id="overlay-presets" class="chip-row"></div>
             </div>
-            <div class="form-row" style="align-self:end;">
-              <label for="f-email-from">From address</label>
-              <input id="f-email-from" type="email" placeholder="weather@camera.local">
+
+            <div class="form-row">
+              <span class="eyebrow">CHOSEN FIELDS</span>
+              <div id="overlay-chosen" class="token-tray"></div>
+            </div>
+
+            <div class="form-row">
+              <span class="eyebrow">AVAILABLE FIELDS</span>
+              <div id="overlay-available" class="chip-row"></div>
+            </div>
+
+            <div class="field-row">
+              <div class="form-row">
+                <span class="eyebrow">SEPARATOR</span>
+                <div id="overlay-seps" class="chip-row"></div>
+              </div>
+              <div class="form-row">
+                <span class="eyebrow">FIELD LABELS</span>
+                <div id="overlay-labels" class="chip-row"></div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="f-overlay-template" class="eyebrow">TEMPLATE <span class="dim">— edit directly if you prefer</span></label>
+              <input id="f-overlay-template" type="text" class="mono">
+              <small>Tokens: <code>{temp}</code> <code>{temp_f}</code> <code>{cond}</code> <code>{wind}</code> <code>{dir}</code> <code>{arrow}</code> <code>{hum}</code> <code>{provider}</code> <code>{sunrise}</code> <code>{sunset}</code> <code>{lightning}</code> <code>{lat}</code> <code>{lon}</code> <code>{time}</code> (camera local) <code>{utc}</code></small>
+            </div>
+
+            <div class="form-row">
+              <label for="f-overlay-alert-template" class="eyebrow">ALERT PREFIX <span class="dim">— prepended while alerts are active</span></label>
+              <div id="overlay-prefixes" class="chip-row"></div>
+              <input id="f-overlay-alert-template" type="text" class="mono">
+              <small>Use <code>{alert_type}</code> for the joined list of active alert names.</small>
             </div>
           </div>
-          <div class="form-row">
-            <label for="f-email-to">To address(es)</label>
-            <input id="f-email-to" type="text" placeholder="ops@example.com, oncall@example.com">
-            <small>Separate multiple recipients with commas.</small>
-          </div>
-          <div class="form-grid-2">
-            <div class="form-row">
-              <label for="f-email-user">SMTP username <small class="opt">(optional)</small></label>
-              <input id="f-email-user" type="text" autocomplete="username">
-            </div>
-            <div class="form-row">
-              <label for="f-email-pass">SMTP password <small class="opt">(optional)</small></label>
-              <input id="f-email-pass" type="password" autocomplete="new-password" placeholder="(unchanged)">
-            </div>
-          </div>
-          <div class="form-row">
-            <label class="checkbox">
-              <input id="f-email-on-clear" type="checkbox">
-              <span>Also send when an alert clears</span>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="overlay" type="button">Save overlay settings</button>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════ Snapshots ═════════════════════════ -->
+      <section id="tab-snapshots" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <h2>Snapshot on alert</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-snapshot-enabled">
+              <span class="slider"></span>
             </label>
           </div>
-          <div class="diag-row" style="margin-top:0.8rem;">
-            <button class="btn btn-ghost" id="adv-test-email" type="button">Send test email</button>
-            <div id="adv-result-email" class="diag-result">&mdash;</div>
+          <div class="card-body">
+            <p class="hint">Captures a JPEG from the camera via VAPIX when an alert fires. Saved to the SD card when one is writable, otherwise to the app's persistent <code>localdata/snapshots</code> directory. Only files this app created (<code>YYYYMMDD_HHMMSS_*.jpg</code>) are ever pruned.</p>
+
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-snapshot-resolution" class="eyebrow">RESOLUTION</label>
+                <select id="f-snapshot-resolution" data-pills data-pill-labels="1080p,720p,VGA,QVGA">
+                  <option value="1920x1080">1920×1080 (1080p)</option>
+                  <option value="1280x720">1280×720 (720p)</option>
+                  <option value="640x480">640×480 (VGA)</option>
+                  <option value="320x240">320×240 (QVGA)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <span class="eyebrow">CAPTURE WHEN</span>
+                <div class="checkbox-group chip-checks">
+                  <label class="checkbox">
+                    <input id="f-snapshot-on-activate" type="checkbox">
+                    <span>Alert activates</span>
+                  </label>
+                  <label class="checkbox">
+                    <input id="f-snapshot-on-clear" type="checkbox">
+                    <span>Alert clears</span>
+                  </label>
+                </div>
+              </div>
+              <div class="form-row">
+                <label for="f-snapshot-max-count" class="eyebrow">KEEP AT MOST</label>
+                <input id="f-snapshot-max-count" type="number" min="0" max="9999" step="1"
+                       data-presets="25,50,100,500,0" data-preset-labels="25,50,100,500,no limit"
+                       data-unit="files" class="mono input-xs">
+                <small>Oldest files are deleted after each capture. 0 is unlimited.</small>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label for="f-snapshot-save-dir" class="eyebrow">SAVE DIRECTORY <span class="dim">— optional</span></label>
+              <input id="f-snapshot-save-dir" type="text" placeholder="auto-detect SD card" class="mono">
+              <small>Leave blank to auto-select: SD card preferred, falling back to <code>/usr/local/packages/weather_acap/localdata/snapshots</code>.</small>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="card-header">
-          <h2>Native AXIS Events</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-axis-events-enabled">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>
-            Publish weather alerts and current conditions as native camera events via the AXIS
-            event system (axevent). Events appear in <strong>Action Rules</strong> under
-            <em>Applications &rarr; Weather Monitor ACAP</em> and are visible to Axis Camera
-            Station Pro and ONVIF subscribers. Virtual input port activation is unaffected.
-          </small>
-          <p class="hint" style="margin-top:0.6rem;">
-            <strong>Alert</strong> event fires on every NWS / threshold transition (stateful) &mdash;
-            <code>active</code>, <code>alert_type</code>, <code>action</code>.<br>
-            <strong>Conditions</strong> event fires on every successful poll (stateless) &mdash;
-            <code>temp_f</code>, <code>wind_mph</code>, <code>humidity_pct</code>, <code>description</code>.
-          </p>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Mock mode</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-mock-mode">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>Skip real weather fetch and use a fake snapshot with a Tornado Warning active. Good for bench-testing VMS integrations.</small>
-        </div>
-      </div>
-
-      <!-- Sprint 13 — Structured JSON Logging -->
-      <div class="card">
-        <div class="card-header">
-          <h2>Structured JSON Logging</h2>
-          <label class="switch">
-            <input type="checkbox" id="f-json-logging">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div class="card-body">
-          <small>
-            When enabled, the daemon also writes structured JSON log lines to <code>stderr</code>
-            alongside standard syslog entries. Each line is a JSON object:
-            <code>{"ts":"…","level":"info","app":"weather_acap","msg":"…"}</code><br>
-            Useful for ingestion by <strong>Loki</strong>, <strong>Splunk</strong>,
-            <strong>Datadog</strong>, or any JSON log aggregator that reads the device syslog stream.
-          </small>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><h2>Backup &amp; restore</h2></div>
-        <div class="card-body">
-          <div class="form-actions">
-            <a class="btn btn-ghost" id="adv-export" href="weather_acap.cgi?action=export">Download config JSON</a>
-            <label class="btn btn-ghost" for="adv-import-file">Upload config JSON</label>
-            <input id="adv-import-file" type="file" accept="application/json" style="display:none">
+        <div class="card">
+          <div class="card-header">
+            <h2>Additional cameras</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-multicam-enabled">
+              <span class="slider"></span>
+            </label>
           </div>
-          <small>Export from one device, import into another to deploy identical settings across a fleet.</small>
+          <div class="card-body">
+            <p class="hint">Capture from up to 8 other Axis cameras on your network when an alert fires. Images share the local max-count limit. Uses VAPIX Digest auth — each camera needs its own credentials.</p>
+            <div class="form-row">
+              <label for="f-multicam-resolution" class="eyebrow">RESOLUTION</label>
+              <select id="f-multicam-resolution" data-pills data-pill-labels="1080p,720p,VGA,QVGA">
+                <option value="1920x1080">1920×1080 (1080p)</option>
+                <option value="1280x720">1280×720 (720p)</option>
+                <option value="640x480">640×480 (VGA)</option>
+                <option value="320x240">320×240 (QVGA)</option>
+              </select>
+            </div>
+            <div class="alerts-table-wrap">
+              <table class="alerts-table" id="multicam-table">
+                <thead>
+                  <tr>
+                    <th>Host / IP</th>
+                    <th style="width:150px;">Username</th>
+                    <th style="width:170px;">Password</th>
+                    <th style="width:170px;">Label</th>
+                    <th style="width:150px;">Test</th>
+                    <th style="width:44px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="multicam-tbody"></tbody>
+              </table>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-ghost" id="multicam-add" type="button">+ Add camera</button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="form-actions">
-        <button class="btn btn-primary" data-save="advanced" type="button">Save advanced settings</button>
-      </div>
-    </section>
-  </main>
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="snapshots" type="button">Save snapshot settings</button>
+        </div>
 
-  <div id="toast-container"></div>
+        <div class="card">
+          <div class="card-header"><h2>Saved snapshots</h2><small id="snap-save-dir-info" class="dim mono"></small></div>
+          <div class="card-body">
+            <div class="row-actions">
+              <button class="btn btn-primary btn-small" id="snap-capture-btn" type="button">&#128247; Capture now</button>
+              <button class="btn btn-ghost btn-small" id="snap-refresh-btn" type="button">&#8635; Refresh list</button>
+              <button class="btn btn-ghost btn-small" id="snap-test-btn" type="button">Test &amp; diagnose</button>
+            </div>
+            <div class="diag-row">
+              <div id="snap-capture-result" class="diag-result">&mdash;</div>
+              <div id="snap-test-result" class="diag-result">&mdash;</div>
+            </div>
+            <div id="snap-gallery">
+              <p class="empty">No snapshots yet. Enable capture above and wait for an alert, or click &ldquo;Capture now.&rdquo;</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
-  <script src="app.js"></script>
+      <!-- ═════════════════════ Hardware output ═════════════════════ -->
+      <section id="tab-hardware" class="tab-pane">
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Speaker display <span class="chip">C1710 / C1720</span></h2>
+            <label class="switch">
+              <input type="checkbox" id="f-display-alert-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Scrolls the alert headline across the front-panel LED display. Fails silently on devices without one.</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-display-alert-duration" class="eyebrow">DISPLAY DURATION</label>
+                <input id="f-display-alert-duration" type="number" min="5" max="300" placeholder="30"
+                       data-presets="10,30,60,120" data-preset-labels="10 s,30 s,60 s,120 s"
+                       data-unit="seconds" class="mono input-xs">
+              </div>
+              <div class="form-row">
+                <label for="f-display-alert-text-color-hex" class="eyebrow">TEXT COLOUR</label>
+                <div class="color-input-row" data-swatches="#FFFFFF,#FFE082,#B3E5FC,#000000">
+                  <input id="f-display-alert-text-color" type="color" value="#FFFFFF">
+                  <input id="f-display-alert-text-color-hex" type="text" maxlength="7" placeholder="#FFFFFF" class="color-hex mono">
+                </div>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-display-alert-bg-warning-hex" class="eyebrow tier-warning-fg">WARNING BACKGROUND</label>
+                <div class="color-input-row" data-swatches="#CC0000,#E8543F,#8E0B0B,#FF3B1F">
+                  <input id="f-display-alert-bg-warning" type="color" value="#CC0000">
+                  <input id="f-display-alert-bg-warning-hex" type="text" maxlength="7" placeholder="#CC0000" class="color-hex mono">
+                </div>
+              </div>
+              <div class="form-row">
+                <label for="f-display-alert-bg-watch-hex" class="eyebrow tier-watch-fg">WATCH BACKGROUND</label>
+                <div class="color-input-row" data-swatches="#FF8800,#F0932B,#C46B00,#FFB300">
+                  <input id="f-display-alert-bg-watch" type="color" value="#FF8800">
+                  <input id="f-display-alert-bg-watch-hex" type="text" maxlength="7" placeholder="#FF8800" class="color-hex mono">
+                </div>
+              </div>
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="hw-test-display" type="button">&#128308; Test display</button>
+              <div id="hw-result-display" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Strobe light <span class="chip">C1710 / C1720</span></h2>
+            <label class="switch">
+              <input type="checkbox" id="f-strobe-alert-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Activates the built-in siren and light via <code>siren_and_light.cgi</code>. <strong>Warning</strong>-tier alerts use a fast red pulse; <strong>Watch</strong>-tier alerts a slow amber pulse.</p>
+            <div class="form-row">
+              <label for="f-strobe-alert-duration" class="eyebrow">STROBE DURATION</label>
+              <input id="f-strobe-alert-duration" type="number" min="5" max="300" placeholder="30"
+                     data-presets="10,30,60,120" data-preset-labels="10 s,30 s,60 s,120 s"
+                     data-unit="seconds" class="mono input-xs">
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="hw-test-strobe-warn" type="button">&#128308; Test Warning (red)</button>
+              <button class="btn btn-ghost" id="hw-test-strobe-watch" type="button">&#128992; Test Watch (amber)</button>
+              <div id="hw-result-strobe" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>D4200 network horn <span class="chip">Remote device</span></h2>
+            <label class="switch">
+              <input type="checkbox" id="f-d4200-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Starts a named strobe/siren profile on a remote Axis D4200 via its <code>siren_and_light.cgi startProfile</code> API. Profiles must already exist on the D4200's own web UI.</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-d4200-host" class="eyebrow">HOST / IP <span class="dim">— no http://</span></label>
+                <input id="f-d4200-host" type="text" placeholder="192.168.1.50" class="mono input-sm">
+              </div>
+              <div class="form-row">
+                <label for="f-d4200-user" class="eyebrow">USERNAME</label>
+                <input id="f-d4200-user" type="text" autocomplete="off" placeholder="root" class="mono input-sm">
+              </div>
+              <div class="form-row">
+                <label for="f-d4200-pass" class="eyebrow">PASSWORD</label>
+                <input id="f-d4200-pass" type="password" autocomplete="new-password" placeholder="(unchanged)" class="mono input-sm">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-d4200-warning-profile" class="eyebrow tier-warning-fg">WARNING PROFILE</label>
+                <input id="f-d4200-warning-profile" type="text" placeholder="emergency" class="mono input-sm"
+                       data-suggest="emergency,evacuate,siren-fast">
+              </div>
+              <div class="form-row">
+                <label for="f-d4200-watch-profile" class="eyebrow tier-watch-fg">WATCH PROFILE</label>
+                <input id="f-d4200-watch-profile" type="text" placeholder="caution" class="mono input-sm"
+                       data-suggest="caution,attention,chime-slow">
+              </div>
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="hw-test-d4200" type="button">&#9889; Test D4200 (Warning profile)</button>
+              <div id="hw-result-d4200" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Audio clips <span class="chip">Media clip library</span></h2>
+            <label class="switch">
+              <input type="checkbox" id="f-audio-alert-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Plays a pre-loaded clip via <code>mediaclip.cgi</code> when an alert activates. Upload clips on the device under <strong>Audio &rarr; Media clips</strong>, then pick them here.</p>
+            <div class="clip-list-header">
+              <span id="hw-clips-status" class="dim small">Loading clips&hellip;</span>
+              <button class="btn btn-ghost btn-small" id="hw-refresh-clips" type="button">&#8635; Refresh</button>
+            </div>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-audio-clip-warning" class="eyebrow tier-warning-fg">WARNING CLIP</label>
+                <select id="f-audio-clip-warning" data-pills data-pills-live>
+                  <option value="-1">— disabled —</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="f-audio-clip-watch" class="eyebrow tier-watch-fg">WATCH CLIP</label>
+                <select id="f-audio-clip-watch" data-pills data-pills-live>
+                  <option value="-1">— disabled —</option>
+                </select>
+              </div>
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="hw-test-audio-warn" type="button">&#9654; Test Warning clip</button>
+              <button class="btn btn-ghost" id="hw-test-audio-watch" type="button">&#9654; Test Watch clip</button>
+              <div id="hw-result-audio" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="hardware" type="button">Save hardware output settings</button>
+          <span class="hint">One save covers all four cards.</span>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════ Diagnostics ═════════════════════════ -->
+      <section id="tab-diagnostics" class="tab-pane">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><h2>Self-tests</h2></div>
+            <div class="card-body">
+              <p class="hint">Run these when something isn't behaving as expected.</p>
+              <div class="diag-row">
+                <button class="btn btn-ghost" id="diag-test-vapix" type="button">Test VAPIX (localhost)</button>
+                <div id="diag-result-vapix" class="diag-result">&mdash;</div>
+              </div>
+              <div class="diag-row">
+                <button class="btn btn-ghost" id="diag-test-weather" type="button">Test weather fetch</button>
+                <div id="diag-result-weather" class="diag-result">&mdash;</div>
+              </div>
+              <div class="diag-row">
+                <button class="btn btn-ghost" id="diag-test-webhook" type="button">Test webhook POST</button>
+                <div id="diag-result-webhook" class="diag-result">&mdash;</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Manual port control</h2></div>
+            <div class="card-body">
+              <p class="hint">Verify your camera or VMS Action Rules without waiting for real weather.</p>
+              <div class="form-row">
+                <label for="diag-port-num" class="eyebrow">PORT</label>
+                <div class="manual-port-row">
+                  <input id="diag-port-num" type="number" min="1" max="64" placeholder="22" data-stepper class="mono input-xs">
+                  <button class="btn btn-primary btn-small" id="diag-fire-port" type="button">Activate</button>
+                  <button class="btn btn-ghost btn-small" id="diag-clear-port" type="button">Clear</button>
+                </div>
+                <div id="diag-armed-ports" class="chip-row"></div>
+              </div>
+              <div class="diag-actions">
+                <button class="btn btn-warning" id="diag-firedrill" type="button">&#9889; Fire drill — activate all armed ports</button>
+                <button class="btn btn-ghost" id="diag-clear-all" type="button">Clear all ports</button>
+              </div>
+              <div id="diag-manual-result" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Overlay maintenance</h2></div>
+            <div class="card-body">
+              <p class="hint">Earlier versions created a new text overlay on every app restart until the camera's per-channel limit was reached, after which the overlay silently stopped appearing. This removes every runtime text overlay so the daemon can start fresh. Only needed once.</p>
+              <div class="diag-row">
+                <button class="btn btn-warning" id="diag-overlay-purge" type="button">Remove all text overlays</button>
+                <div id="diag-result-overlay" class="diag-result">&mdash;</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Device info</h2><button class="btn btn-ghost btn-small" id="diag-refresh-device" type="button">&#8635; Refresh</button></div>
+            <div class="card-body">
+              <pre id="diag-device-info" class="mono small scroll">Loading&hellip;</pre>
+            </div>
+          </div>
+
+          <div class="card card-wide">
+            <div class="card-header"><h2>Alert history</h2></div>
+            <div class="card-body">
+              <ol id="diag-history" class="history-list scroll"></ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═════════════════════════ Advanced ═════════════════════════ -->
+      <section id="tab-advanced" class="tab-pane">
+
+        <div class="card">
+          <div class="card-header"><h2>VAPIX credentials</h2></div>
+          <div class="card-body">
+            <p class="hint">Used for localhost VAPIX Digest auth — virtual ports and the overlay. Required when the device is configured with authentication.</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-vapix-user" class="eyebrow">USERNAME</label>
+                <input id="f-vapix-user" type="text" autocomplete="username" class="mono input-sm">
+              </div>
+              <div class="form-row">
+                <label for="f-vapix-pass" class="eyebrow">PASSWORD</label>
+                <input id="f-vapix-pass" type="password" autocomplete="new-password" class="mono input-sm">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Webhook on alerts</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-webhook-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">POST a payload to any URL when an alert activates or clears.</p>
+            <div class="form-row">
+              <label for="f-webhook-url" class="eyebrow">URL</label>
+              <input id="f-webhook-url" type="url" placeholder="https://hooks.example.com/weather" class="mono">
+            </div>
+            <div class="form-row">
+              <span class="eyebrow">PAYLOAD FORMAT</span>
+              <div class="webhook-preset-bar chip-row">
+                <button class="btn btn-ghost btn-small" id="wh-preset-slack"   type="button">Slack</button>
+                <button class="btn btn-ghost btn-small" id="wh-preset-discord" type="button">Discord</button>
+                <button class="btn btn-ghost btn-small" id="wh-preset-teams"   type="button">Teams</button>
+                <button class="btn btn-ghost btn-small" id="wh-preset-ha"      type="button">Home Assistant</button>
+                <button class="btn btn-ghost btn-small" id="wh-preset-clear"   type="button">Built-in JSON</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="eyebrow">SCOPE</span>
+              <div class="checkbox-group chip-checks">
+                <label class="checkbox">
+                  <input id="f-webhook-alerts-only" type="checkbox">
+                  <span>Alert transitions only — skip routine polls</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="f-webhook-template" class="eyebrow">PAYLOAD TEMPLATE</label>
+              <textarea id="f-webhook-template" rows="5" spellcheck="false" class="mono"
+                placeholder="Leave blank to use the built-in JSON payload.&#10;Tokens: {timestamp} {event_type} {alert_type} {headline} {temp_f} {wind_mph} {humidity_pct} {description} {active_count}"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>MQTT publishing</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-mqtt-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Publish JSON weather and alert payloads to any MQTT broker. Requires libcurl built with MQTT support (AXIS OS 12+).</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-mqtt-broker" class="eyebrow">BROKER URL</label>
+                <input id="f-mqtt-broker" type="text" placeholder="mqtt://192.168.1.100:1883" class="mono">
+                <small>Scheme, host and port only — no trailing slash.</small>
+              </div>
+              <div class="form-row">
+                <label for="f-mqtt-topic" class="eyebrow">TOPIC</label>
+                <input id="f-mqtt-topic" type="text" placeholder="weather/camera/alerts" class="mono">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-mqtt-user" class="eyebrow">USERNAME <span class="dim">— optional</span></label>
+                <input id="f-mqtt-user" type="text" autocomplete="username" class="mono input-sm">
+              </div>
+              <div class="form-row">
+                <label for="f-mqtt-pass" class="eyebrow">PASSWORD <span class="dim">— optional</span></label>
+                <input id="f-mqtt-pass" type="password" autocomplete="new-password" class="mono input-sm">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="checkbox-group chip-checks">
+                <label class="checkbox">
+                  <input id="f-mqtt-on-alert-only" type="checkbox">
+                  <span>Alert transitions only</span>
+                </label>
+                <label class="checkbox">
+                  <input id="f-mqtt-retain" type="checkbox">
+                  <span>Set retain flag</span>
+                </label>
+              </div>
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="adv-test-mqtt" type="button">Send test publish</button>
+              <div id="adv-result-mqtt" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Email notifications</h2>
+            <label class="switch">
+              <input type="checkbox" id="f-email-enabled">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="card-body">
+            <p class="hint">Sends an email when an alert activates, and optionally when it clears. With a username set, STARTTLS is <strong>required</strong> so credentials never travel in the clear; without one it is attempted opportunistically. Server certificates are not verified, so self-signed internal relays work.</p>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-email-smtp" class="eyebrow">SMTP URL</label>
+                <input id="f-email-smtp" type="text" placeholder="smtp://mailhost:587" class="mono">
+                <small><code>smtp://</code> for plain/STARTTLS, <code>smtps://</code> for implicit TLS.</small>
+              </div>
+              <div class="form-row">
+                <label for="f-email-from" class="eyebrow">FROM ADDRESS</label>
+                <input id="f-email-from" type="email" placeholder="weather@camera.local" class="mono">
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="f-email-to" class="eyebrow">TO ADDRESSES</label>
+              <input id="f-email-to" type="text" placeholder="ops@example.com, oncall@example.com" class="mono">
+              <small>Separate multiple recipients with commas.</small>
+            </div>
+            <div class="field-row">
+              <div class="form-row">
+                <label for="f-email-user" class="eyebrow">SMTP USERNAME <span class="dim">— optional</span></label>
+                <input id="f-email-user" type="text" autocomplete="username" class="mono input-sm">
+              </div>
+              <div class="form-row">
+                <label for="f-email-pass" class="eyebrow">SMTP PASSWORD <span class="dim">— optional</span></label>
+                <input id="f-email-pass" type="password" autocomplete="new-password" class="mono input-sm">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="checkbox-group chip-checks">
+                <label class="checkbox">
+                  <input id="f-email-on-clear" type="checkbox">
+                  <span>Also send when an alert clears</span>
+                </label>
+              </div>
+            </div>
+            <div class="diag-row">
+              <button class="btn btn-ghost" id="adv-test-email" type="button">Send test email</button>
+              <div id="adv-result-email" class="diag-result">&mdash;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Native AXIS events</h2>
+              <label class="switch">
+                <input type="checkbox" id="f-axis-events-enabled">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="card-body">
+              <p class="hint">Publishes alerts and conditions as native camera events via axevent. They appear in <strong>Action Rules</strong> under <em>Applications &rarr; Weather Monitor ACAP</em> and are visible to Axis Camera Station Pro and ONVIF subscribers. Virtual input ports are unaffected.</p>
+              <p class="hint"><strong>Alert</strong> fires on every NWS / threshold transition — <code>active</code>, <code>alert_type</code>, <code>action</code>. <strong>Conditions</strong> fires on every successful poll — <code>temp_f</code>, <code>wind_mph</code>, <code>humidity_pct</code>, <code>description</code>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Mock mode</h2>
+              <label class="switch">
+                <input type="checkbox" id="f-mock-mode">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="card-body">
+              <p class="hint">Skips the real weather fetch and uses a fixed snapshot with a Tornado Warning active — good for bench-testing VMS integrations. A sticky banner shows while it is on.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Structured JSON logging</h2>
+              <label class="switch">
+                <input type="checkbox" id="f-json-logging">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="card-body">
+              <p class="hint">Also writes JSON log lines to <code>stderr</code> alongside syslog: <code>{"ts":"…","level":"info","app":"weather_acap","msg":"…"}</code> — for Loki, Splunk, Datadog or any aggregator reading the device syslog stream.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2>Backup &amp; restore</h2></div>
+            <div class="card-body">
+              <p class="hint">Export from one device and import into another to deploy identical settings across a fleet.</p>
+              <div class="row-actions">
+                <a class="btn btn-ghost" id="adv-export" href="weather_acap.cgi?action=export">Download config JSON</a>
+                <label class="btn btn-ghost" for="adv-import-file">Upload config JSON</label>
+                <input id="adv-import-file" type="file" accept="application/json" style="display:none">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" data-save="advanced" type="button">Save advanced settings</button>
+          <span class="hint">Covers the master switch, credentials, webhook, MQTT, email, events, mock mode and logging.</span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="app.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>
